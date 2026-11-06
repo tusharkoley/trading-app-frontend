@@ -12,6 +12,7 @@ function Table({
   className,
   rsSortOrder,
   onRsSortToggle,
+  renderCell,
 }) {
 
   const formatValue = (field, value) => {
@@ -89,7 +90,7 @@ function Table({
                   className={`${className} ${index === 0 ? "sticky-col" : ""}`}
                   title={String(item[field] ?? "")}
                 >
-                  {field == "ticker" ? (
+                  {renderCell ? renderCell(item, field) : field == "ticker" ? (
                     <Link
                       to={`/stockDetails/${item.id}?ticker=${item["ticker"]}`}
                     >

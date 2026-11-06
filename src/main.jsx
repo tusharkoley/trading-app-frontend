@@ -9,7 +9,7 @@ import { preloadHomeData } from './data/useSnp500StocksData'
 // Bound storage startup time so unavailable IndexedDB cannot hold up rendering.
 async function startApp() {
   await Promise.race([restoreMarketCache(), new Promise(resolve => setTimeout(resolve, 500))])
-  void preloadHomeData(queryClient)
+  if (!window.location.pathname.startsWith("/portfolio")) void preloadHomeData(queryClient)
 
   createRoot(document.getElementById('root')).render(
     <BrowserRouter>

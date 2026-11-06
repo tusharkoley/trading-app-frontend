@@ -1,6 +1,6 @@
 import axios from "axios";
 import ServerURL from "./data/config";
-import { getSessionToken } from "./idleSession";
+import { clearSession, getSessionToken } from "./idleSession";
 
 const apiClient = axios.create({
   baseURL: ServerURL,
@@ -9,10 +9,19 @@ const apiClient = axios.create({
 
 apiClient.interceptors.request.use((config) => {
   const token = getSessionToken();
+  if (config.portfolioSession && config.portfolioSession !== token) {
+    throw new Error("Your session changed. Sign in again before saving.");
+  }
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
+});
+
+apiClient.interceptors.response.use(response => response, error => {
+  const current = localStorage.getItem("token");
+  if (error.response?.status === 401 && current && error.config?.headers?.Authorization === `Bearer ${current}`) clearSession();
+  return Promise.reject(error);
 });
 
 export const companiesApi = {

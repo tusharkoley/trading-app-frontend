@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import SideMenu from "./components/SideMenu";
 import { useEffect } from "react";
 import "./styles/Styles.scss";
 import axios from "axios";
-import { clearSession, watchIdleSession, LAST_ACTIVITY_KEY, SESSION_EVENT } from "./idleSession";
+import { clearSession, watchIdleSession, LAST_ACTIVITY_KEY, SESSION_EVENT, getSessionToken } from "./idleSession";
 import ServerURL from "./data/config";
 
 import { Routes, Route, Link, useMatch } from "react-router-dom";
@@ -22,6 +22,7 @@ import ResendActivation from "./pages/ResendActivation";
 import StockDetails from "./pages/Home/StockDetails";
 import LiveTrading from "./pages/LiveTrading";
 import IndustryRanking from "./pages/IndustryRanking";
+import PortfolioApp from "./pages/Portfolio";
 // import { useDarkMode } from "./DarkModeContext";
 
 
@@ -29,13 +30,16 @@ function App() {
   const isStockDetailsPage = useMatch("/stockDetails/:id");
   const isHomePage = useMatch("/");
   const isIndustryRankingPage = useMatch("/industry-ranking");
-  const isWidePage = isStockDetailsPage || isHomePage || isIndustryRankingPage;
+  const isPortfolioPage = useMatch("/portfolio/*");
+  const isWidePage = isStockDetailsPage || isHomePage || isIndustryRankingPage || isPortfolioPage;
+  const [sessionToken, setSessionToken] = useState(() => getSessionToken());
+  const previousPortfolioSession = useRef(sessionToken);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [loginError, setLoginError] = useState(null);
   const [lastLogin, setLastLogin] = useState(localStorage.getItem("lastLogin") || "");
   const [email, setEmail] = useState(localStorage.getItem("email") || "");
 
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(() => Boolean(getSessionToken()));
 
   const handleLogout = () => {
     clearSession();
@@ -90,6 +94,12 @@ function App() {
   };
 
   useEffect(() => watchIdleSession((token, sessionEmail) => {
+    setSessionToken(token);
+    if (previousPortfolioSession.current !== token) {
+      void queryClient.cancelQueries({ queryKey: ["portfolio"] });
+      queryClient.removeQueries({ queryKey: ["portfolio"] });
+      previousPortfolioSession.current = token;
+    }
     setIsLoggedIn(Boolean(token));
     setEmail(sessionEmail);
     if (!token) setIsLoginModalOpen(false);
@@ -98,7 +108,7 @@ function App() {
   return (
     <DarkModeProvider>
       <QueryClientProvider client={queryClient}>
-        <div className={`app`}>
+        <div className={`app ${isPortfolioPage ? "portfolio-route" : ""}`}>
           <div className="top-panel">
             {/* New top panel */}
             <div className="top-panel-left">
@@ -194,6 +204,7 @@ function App() {
               <Route path="/trading" element={<LiveTrading />} />
               <Route path="/industry-ranking" element={<IndustryRanking />} />
               <Route path="/login" element={<Login />} />
+              <Route path="/portfolio/*" element={<PortfolioApp key={sessionToken || "signed-out"} token={sessionToken} onLogin={() => { setLoginError(null); setIsLoginModalOpen(true); }} />} />
             </Routes>
           </div>
         </div>

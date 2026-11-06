@@ -1,5 +1,6 @@
 import "../styles/Styles.scss";
 import logo from "./logo2.png";
+import { IoWalletOutline } from "react-icons/io5";
 import { IoHomeOutline } from "react-icons/io5";
 import { SiSimpleanalytics } from "react-icons/si";
 import { MdDarkMode } from "react-icons/md";
@@ -30,7 +31,7 @@ function SidHeader() {
 const NavLink = ({ icon: Icon, text, to }) => {
   return (
     <li className={`nav-link`}>
-      <Link to={to}>
+      <Link to={to} aria-label={text}>
         {Icon && <Icon className="icon" />}
         <span className="text nav-text">{text}</span>
       </Link>
@@ -73,6 +74,7 @@ function SideMenuBar({ isDarkMode, toggleTheme }) {
       <div className="menu">
         <ul className="menu-link">
           <NavLink icon={IoHomeOutline} text={"Home"} to="/" />
+          <NavLink icon={IoWalletOutline} text="Portfolio Tracker" to="/portfolio" />
           <NavLink
             icon={SiSimpleanalytics}
             text={"Industry Ranking"}
