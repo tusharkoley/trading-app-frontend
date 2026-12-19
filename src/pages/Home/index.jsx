@@ -29,6 +29,7 @@ function Home() {
     prices: latestPrices,
     error: pricesError,
     isLoading: pricesLoading,
+    refetch: retryPrices,
   } = useLatestPrices();
 
   const stocksList = Array.isArray(stocks) ? stocks : [];
@@ -72,6 +73,8 @@ function Home() {
     }, {});
   }, [latestPricesList]);
 
+  const closeFallback = pricesLoading ? "Loading…" : "N/A";
+  const rsFallback = technicalsLoading ? "Loading…" : "N/A";
   const stocksWithTechnicals = useMemo(() => {
     return stocksList.map((item) => {
       const technical = technicalByTicker[item.ticker] || {};
@@ -82,16 +85,16 @@ function Home() {
         latest_close:
           latestPrice.close !== null && latestPrice.close !== undefined
             ? Number(latestPrice.close).toFixed(2)
-            : "N/A",
-        latest_price_date: latestPrice.date || "N/A",
+            : closeFallback,
+        latest_price_date: latestPrice.date || closeFallback,
         rs_industry:
           technical.rs_industry !== null && technical.rs_industry !== undefined
             ? Number(technical.rs_industry).toFixed(2)
-            : "N/A",
+            : rsFallback,
         rs_industry_numeric: technical.rs_industry,
       };
     });
-  }, [stocksList, technicalByTicker, latestPriceByTicker]);
+  }, [stocksList, technicalByTicker, latestPriceByTicker, closeFallback, rsFallback]);
 
   const filteredData = useMemo(() => {
     return stocksWithTechnicals.filter((item) => {
@@ -378,20 +381,20 @@ function Home() {
         </div>
       )}
 
-      {pricesError && (
+      {pricesError && !pricesLoading && !isLoading && !error && (
         <div className="alert alert-warning" role="alert">
-          Latest price feed is currently unavailable from the API. Company rows
-          are still shown, but Latest Close may appear as N/A.
-        </div>
-      )}
-
-      {!pricesLoading && latestPricesList.length === 0 && !pricesError && (
-        <div className="alert alert-info" role="alert">
-          Latest price feed returned no records.
+          {latestPricesList.length
+            ? "Could not refresh prices. Showing saved prices."
+            : "Latest prices are temporarily unavailable."}
+          <button type="button" className="btn btn-link" onClick={() => retryPrices()}>
+            Retry
+          </button>
         </div>
       )}
 
       {showHighRSOnly &&
+        !isLoading &&
+        !error &&
         !technicalsLoading &&
         !technicalsError &&
         filteredData.length === 0 && (
@@ -412,9 +415,9 @@ function Home() {
         </div>
       )}
 
-      {isLoading && (
+      {(isLoading || (showHighRSOnly && technicalsLoading && !error)) && (
         <div className="alert alert-secondary" role="status">
-          Loading companies...
+          {isLoading ? "Loading companies..." : "Loading RS Industry data..."}
         </div>
       )}
 

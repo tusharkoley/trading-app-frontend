@@ -35,7 +35,20 @@ const fetchLatestTechnicals = async (rsMin = null) => {
 
 const fetchLatestPrices = async () => {
   const response = await axios.get(`${ServerURL}/stocks/prices/latest/`);
+  // Keep the query pending through React Query's retries during price imports.
+  if (!Array.isArray(response.data) || response.data.length === 0) {
+    throw new Error("Latest prices unavailable");
+  }
   return response.data;
+};
+
+const latestPriceQuery = {
+  queryKey: ["fetchLatestPrices"],
+  queryFn: fetchLatestPrices,
+  staleTime: ({ state }) => state.data?.length ? MARKET_STALE_TIME : 0,
+  gcTime: MARKET_STALE_TIME,
+  retry: 3,
+  refetchOnWindowFocus: true,
 };
 
 const fetchLatestTechnicalByTicker = async (ticker) => {
@@ -57,6 +70,9 @@ const fetchIndustryPerformanceRankings = async ({ months, country }) => {
     },
   });
 
+  if (!Array.isArray(response.data?.rankings)) {
+    throw new Error("Invalid industry rankings response");
+  }
   return response.data;
 };
 
@@ -79,34 +95,36 @@ export const usePriceDatabyTicker = (ticker) => {
 
 export const useSnp500StocksData = () => {
   const {
-    isLoading,
+    isPending,
+    isFetching,
     error,
     data: stocks = [],
   } = useQuery({
     queryKey: ["fetchSnp500Stocks"],
     queryFn: () => fetchSnp500Stocks(),
-    placeholderData: [],
     staleTime: MARKET_STALE_TIME,
     gcTime: MARKET_STALE_TIME,
     refetchOnWindowFocus: true,
   });
+  const isLoading = isPending || (isFetching && !stocks?.length);
   return { isLoading, error, stocks };
 };
 
 export const useLatestTechnicals = ({ rsMin = null } = {}) => {
   const {
-    isLoading,
+    isPending,
+    isFetching,
     error,
     data: technicals = [],
   } = useQuery({
     queryKey: ["fetchLatestTechnicals", rsMin],
     queryFn: () => fetchLatestTechnicals(rsMin),
-    placeholderData: [],
     staleTime: MARKET_STALE_TIME,
     gcTime: MARKET_STALE_TIME,
     refetchOnWindowFocus: true,
   });
 
+  const isLoading = isPending || (isFetching && !technicals?.length);
   return { isLoading, error, technicals };
 };
 
@@ -130,61 +148,51 @@ export const useLatestTechnicalByTicker = (ticker) => {
 
 export const useLatestPrices = () => {
   const {
-    isLoading,
+    isPending,
+    isFetching,
     error,
     data: prices = [],
-  } = useQuery({
-    queryKey: ["fetchLatestPrices"],
-    queryFn: () => fetchLatestPrices(),
-    placeholderData: [],
-    staleTime: MARKET_STALE_TIME,
-    gcTime: MARKET_STALE_TIME,
-    refetchOnWindowFocus: true,
-  });
+    refetch,
+  } = useQuery(latestPriceQuery);
 
-  return { isLoading, error, prices };
+  const isLoading = isPending || (isFetching && !prices?.length);
+  return { isLoading, error, prices, refetch };
 };
 
 export const useIndustryPerformanceRankings = ({ months = 3, country = "" } = {}) => {
   const {
-    isLoading,
+    isPending,
+    isFetching,
     error,
-    data = {
-      rankings: [],
-      top_industry: null,
-      available_countries: [],
-      as_of_date: null,
-      lookback_date: null,
-    },
+    data,
+    refetch,
   } = useQuery({
     queryKey: ["industryPerformanceRankings", months, country],
     queryFn: () => fetchIndustryPerformanceRankings({ months, country }),
-    placeholderData: {
-      rankings: [],
-      top_industry: null,
-      available_countries: [],
-      as_of_date: null,
-      lookback_date: null,
-    },
-    staleTime: MARKET_STALE_TIME,
+    staleTime: (query) => query.state.data?.rankings?.length ? MARKET_STALE_TIME : 0,
     gcTime: MARKET_STALE_TIME,
     refetchOnWindowFocus: true,
   });
 
-  return { isLoading, error, data };
+  const isLoading = isPending || (isFetching && !data?.rankings?.length);
+  return { isLoading, error, data, refetch };
 };
 
 // export default useSnp500StocksData;
 
 export function preloadHomeData(queryClient) {
+  const cacheOptions = { staleTime: MARKET_STALE_TIME, gcTime: MARKET_STALE_TIME };
   return Promise.all([
-    ["fetchSnp500Stocks", fetchSnp500Stocks],
-    ["fetchLatestTechnicals", () => fetchLatestTechnicals(null)],
-    ["fetchLatestPrices", fetchLatestPrices],
-  ].map(([key, queryFn]) => queryClient.prefetchQuery({
-    queryKey: key === "fetchLatestTechnicals" ? [key, null] : [key],
-    queryFn,
-    staleTime: MARKET_STALE_TIME,
-    gcTime: MARKET_STALE_TIME,
-  })));
+    queryClient.prefetchQuery({
+      ...cacheOptions,
+      queryKey: ["fetchSnp500Stocks"],
+      queryFn: fetchSnp500Stocks,
+    }),
+    queryClient.prefetchQuery({
+      ...cacheOptions,
+      queryKey: ["fetchLatestTechnicals", null],
+      queryFn: () => fetchLatestTechnicals(null),
+    }),
+    queryClient.prefetchQuery(latestPriceQuery),
+  ]);
 }

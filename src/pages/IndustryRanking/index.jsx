@@ -15,6 +15,7 @@ function IndustryRanking() {
     isLoading,
     error,
     data: industryData,
+    refetch,
   } = useIndustryPerformanceRankings({
     months: selectedMonths,
     country: selectedCountry,
@@ -130,9 +131,14 @@ function IndustryRanking() {
         </div>
       )}
 
-      {!isLoading && !error && rankings.length === 0 && (
+      {!isLoading && !error && industryData?.rankings?.length === 0 && (
         <div className="alert alert-info" role="alert">
-          No ranking data available for this period and country filter.
+          {industryData.as_of_date
+            ? "No industries have enough price history for this selection. Try a shorter period or another country."
+            : "Price history is unavailable. Rankings need price data to calculate returns."}
+          <button type="button" className="btn btn-link" onClick={() => refetch()}>
+            Retry
+          </button>
         </div>
       )}
 
