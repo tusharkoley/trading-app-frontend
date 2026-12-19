@@ -1,7 +1,6 @@
-import { useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 
 import SideMenu from "./components/SideMenu";
-import { useEffect } from "react";
 import "./styles/Styles.scss";
 import axios from "axios";
 import { clearSession, watchIdleSession, LAST_ACTIVITY_KEY, SESSION_EVENT, getSessionToken } from "./idleSession";
@@ -19,12 +18,11 @@ import Signup from "./pages/Signup";
 import PasswordReset from "./pages/PasswordReset";
 import ResendActivation from "./pages/ResendActivation";
 
-import StockDetails from "./pages/Home/StockDetails";
 import LiveTrading from "./pages/LiveTrading";
 import IndustryRanking from "./pages/IndustryRanking";
 import PortfolioApp from "./pages/Portfolio";
-// import { useDarkMode } from "./DarkModeContext";
 
+const StockDetails = lazy(() => import("./pages/Home/StockDetails"));
 
 function App() {
   const isStockDetailsPage = useMatch("/stockDetails/:id");
@@ -200,7 +198,14 @@ function App() {
               <Route path="/resend-activation" element={<ResendActivation />} />
               <Route path="/forgot-password" element={<PasswordReset key="request" />} />
               <Route path="/reset-password/:uid/:token" element={<PasswordReset key="confirm" />} />
-              <Route path="/stockDetails/:id" element={<StockDetails />} />
+              <Route
+                path="/stockDetails/:id"
+                element={
+                  <Suspense fallback={<div className="mt-3" role="status">Loading stock details…</div>}>
+                    <StockDetails />
+                  </Suspense>
+                }
+              />
               <Route path="/trading" element={<LiveTrading />} />
               <Route path="/industry-ranking" element={<IndustryRanking />} />
               <Route path="/login" element={<Login />} />
