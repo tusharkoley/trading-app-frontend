@@ -42,15 +42,6 @@ const fetchLatestPrices = async () => {
   return response.data;
 };
 
-const latestPriceQuery = {
-  queryKey: ["fetchLatestPrices"],
-  queryFn: fetchLatestPrices,
-  staleTime: ({ state }) => state.data?.length ? MARKET_STALE_TIME : 0,
-  gcTime: MARKET_STALE_TIME,
-  retry: 3,
-  refetchOnWindowFocus: true,
-};
-
 const fetchLatestTechnicalByTicker = async (ticker) => {
   if (!ticker) {
     return {};
@@ -110,24 +101,6 @@ export const useSnp500StocksData = () => {
   return { isLoading, error, stocks };
 };
 
-export const useLatestTechnicals = ({ rsMin = null } = {}) => {
-  const {
-    isPending,
-    isFetching,
-    error,
-    data: technicals = [],
-  } = useQuery({
-    queryKey: ["fetchLatestTechnicals", rsMin],
-    queryFn: () => fetchLatestTechnicals(rsMin),
-    staleTime: MARKET_STALE_TIME,
-    gcTime: MARKET_STALE_TIME,
-    refetchOnWindowFocus: true,
-  });
-
-  const isLoading = isPending || (isFetching && !technicals?.length);
-  return { isLoading, error, technicals };
-};
-
 export const useLatestTechnicalByTicker = (ticker) => {
   const {
     isLoading,
@@ -146,53 +119,67 @@ export const useLatestTechnicalByTicker = (ticker) => {
   return { isLoading, error, technical };
 };
 
-export const useLatestPrices = () => {
-  const {
-    isPending,
-    isFetching,
-    error,
-    data: prices = [],
-    refetch,
-  } = useQuery(latestPriceQuery);
+// Support deployment before the first successful snapshot publication.
+async function fetchLiveHome() {
+  const [companies, prices, technicals] = await Promise.all([
+    fetchSnp500Stocks(), fetchLatestPrices(), fetchLatestTechnicals(),
+  ]);
+  const byTicker = (rows) => new Map(rows.map((row) => [row.ticker, row]));
+  const closes = byTicker(prices);
+  const scores = byTicker(technicals);
+  return {
+    stocks: companies.map((company) => ({
+      ...company,
+      latest_close: closes.get(company.ticker)?.close,
+      latest_price_date: closes.get(company.ticker)?.date,
+      rs_industry: scores.get(company.ticker)?.rs_industry,
+    })),
+  };
+}
 
-  const isLoading = isPending || (isFetching && !prices?.length);
-  return { isLoading, error, prices, refetch };
-};
-
-export const useIndustryPerformanceRankings = ({ months = 3, country = "" } = {}) => {
-  const {
-    isPending,
-    isFetching,
-    error,
-    data,
-    refetch,
-  } = useQuery({
-    queryKey: ["industryPerformanceRankings", months, country],
-    queryFn: () => fetchIndustryPerformanceRankings({ months, country }),
-    staleTime: (query) => query.state.data?.rankings?.length ? MARKET_STALE_TIME : 0,
+function snapshotQuery(page, params = {}) {
+  const home = page === "home";
+  return {
+    queryKey: ["marketSnapshot", page, params],
+    queryFn: async ({ signal }) => {
+      // The browser revalidates private, no-cache responses using their ETag.
+      const { data, status } = await axios.get(`${ServerURL}/stocks/snapshots/${page}/`, {
+        params, signal, timeout: 15000,
+        validateStatus: (status) => status === 200 || status === 404,
+      });
+      if (status === 404) {
+        return home ? fetchLiveHome() : fetchIndustryPerformanceRankings(params);
+      }
+      const rows = home ? data?.stocks : data?.rankings;
+      if (!Array.isArray(rows) || (home && !rows.length)) {
+        throw new Error("Invalid market snapshot");
+      }
+      return data;
+    },
+    staleTime: 60_000,
     gcTime: MARKET_STALE_TIME,
     refetchOnWindowFocus: true,
-  });
+    retry: 1,
+  };
+}
 
-  const isLoading = isPending || (isFetching && !data?.rankings?.length);
-  return { isLoading, error, data, refetch };
-};
+const homeQuery = snapshotQuery("home");
+const rankingQuery = (months = 3, country = "") =>
+  snapshotQuery("industry-ranking", { months, country });
 
-// export default useSnp500StocksData;
+export const useHomeSnapshot = () => useQuery(homeQuery);
+
+export function useIndustryPerformanceRankings({ months, country } = {}) {
+  const result = useQuery(rankingQuery(months, country));
+  return {
+    ...result,
+    isLoading: result.isPending || (result.isFetching && !result.data?.rankings?.length),
+  };
+}
 
 export function preloadHomeData(queryClient) {
-  const cacheOptions = { staleTime: MARKET_STALE_TIME, gcTime: MARKET_STALE_TIME };
-  return Promise.all([
-    queryClient.prefetchQuery({
-      ...cacheOptions,
-      queryKey: ["fetchSnp500Stocks"],
-      queryFn: fetchSnp500Stocks,
-    }),
-    queryClient.prefetchQuery({
-      ...cacheOptions,
-      queryKey: ["fetchLatestTechnicals", null],
-      queryFn: () => fetchLatestTechnicals(null),
-    }),
-    queryClient.prefetchQuery(latestPriceQuery),
-  ]);
+  // Check once per launch even if IndexedDB was updated very recently.
+  return Promise.all([homeQuery, rankingQuery()].map((query) =>
+    queryClient.prefetchQuery({ ...query, staleTime: 0 })
+  ));
 }

@@ -4,6 +4,7 @@ import { useDarkMode } from "../../DarkModeContext";
 import { useIndustryPerformanceRankings } from "../../data/useSnp500StocksData";
 import { Link } from "react-router-dom";
 
+const emptyRankings = [];
 const monthOptions = [1, 3, 6, 9, 12];
 
 function IndustryRanking() {
@@ -23,7 +24,7 @@ function IndustryRanking() {
 
   const rankings = Array.isArray(industryData?.rankings)
     ? industryData.rankings
-    : [];
+    : emptyRankings;
   const topIndustry = industryData?.top_industry || null;
   const availableCountries = Array.isArray(industryData?.available_countries)
     ? industryData.available_countries
@@ -114,11 +115,14 @@ function IndustryRanking() {
 
       {error && (
         <div className="alert alert-danger" role="alert">
-          Unable to load industry rankings at the moment.
+          {industryData ? "Could not refresh rankings. Showing saved results." : "Unable to load industry rankings."}
+          <button type="button" className="btn btn-link" onClick={() => refetch()}>
+            Retry
+          </button>
         </div>
       )}
 
-      {!isLoading && !error && topIndustry && (
+      {!isLoading && topIndustry && (
         <div className="card mb-3 border-success">
           <div className="card-body">
             <h5 className="card-title">Top Performing Industry</h5>

@@ -4,37 +4,21 @@ import "bootstrap/dist/css/bootstrap.min.css";
 
 import "./StocksTable.css"; // Import the CSS file
 
-import React, { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useDarkMode } from "../../DarkModeContext";
 import { useSearchParams } from "react-router-dom";
 
-import {
-  useSnp500StocksData,
-  useLatestTechnicals,
-  useLatestPrices,
-} from "../../data/useSnp500StocksData";
+import { useHomeSnapshot } from "../../data/useSnp500StocksData";
 import Table from "../../components/Table";
+
+const emptyStocks = [];
 
 function Home() {
   const [searchParams] = useSearchParams();
   const { isDarkMode } = useDarkMode();
   const [currPage, setCurrPage] = useState(0);
-  const { isLoading, error, stocks } = useSnp500StocksData();
-  const {
-    technicals,
-    isLoading: technicalsLoading,
-    error: technicalsError,
-  } = useLatestTechnicals();
-  const {
-    prices: latestPrices,
-    error: pricesError,
-    isLoading: pricesLoading,
-    refetch: retryPrices,
-  } = useLatestPrices();
-
-  const stocksList = Array.isArray(stocks) ? stocks : [];
-  const technicalsList = Array.isArray(technicals) ? technicals : [];
-  const latestPricesList = Array.isArray(latestPrices) ? latestPrices : [];
+  const { data, isPending: isLoading, error, refetch } = useHomeSnapshot();
+  const stocksList = data?.stocks ?? emptyStocks;
 
   const [pageSize, setPageSize] = useState(100); // Default page size
   const handlePageSizeChange = (event) => {
@@ -59,45 +43,8 @@ function Home() {
   const [showHighRSOnly, setShowHighRSOnly] = useState(false);
   const [rsSortOrder, setRsSortOrder] = useState("");
 
-  const technicalByTicker = useMemo(() => {
-    return technicalsList.reduce((acc, item) => {
-      acc[item.ticker] = item;
-      return acc;
-    }, {});
-  }, [technicalsList]);
-
-  const latestPriceByTicker = useMemo(() => {
-    return latestPricesList.reduce((acc, item) => {
-      acc[item.ticker] = item;
-      return acc;
-    }, {});
-  }, [latestPricesList]);
-
-  const closeFallback = pricesLoading ? "Loading…" : "N/A";
-  const rsFallback = technicalsLoading ? "Loading…" : "N/A";
-  const stocksWithTechnicals = useMemo(() => {
-    return stocksList.map((item) => {
-      const technical = technicalByTicker[item.ticker] || {};
-      const latestPrice = latestPriceByTicker[item.ticker] || {};
-
-      return {
-        ...item,
-        latest_close:
-          latestPrice.close !== null && latestPrice.close !== undefined
-            ? Number(latestPrice.close).toFixed(2)
-            : closeFallback,
-        latest_price_date: latestPrice.date || closeFallback,
-        rs_industry:
-          technical.rs_industry !== null && technical.rs_industry !== undefined
-            ? Number(technical.rs_industry).toFixed(2)
-            : rsFallback,
-        rs_industry_numeric: technical.rs_industry,
-      };
-    });
-  }, [stocksList, technicalByTicker, latestPriceByTicker, closeFallback, rsFallback]);
-
   const filteredData = useMemo(() => {
-    return stocksWithTechnicals.filter((item) => {
+    return stocksList.filter((item) => {
       const tickerMatches =
         searchTicker === "" ||
         item.ticker.toLowerCase().includes(searchTicker.toLowerCase());
@@ -125,7 +72,7 @@ function Home() {
       const countryMatches =
         selectedCountry === "" ||
         (item.country || "").toLowerCase() === selectedCountry.toLowerCase();
-      const rsValue = Number(item.rs_industry_numeric);
+      const rsValue = Number(item.rs_industry ?? NaN);
       const rsMatches =
         !showHighRSOnly || (!Number.isNaN(rsValue) && rsValue > 90);
 
@@ -141,7 +88,7 @@ function Home() {
       );
     });
   }, [
-    stocksWithTechnicals,
+    stocksList,
     searchTicker,
     searchCompanyName,
     selectedIndustry,
@@ -159,8 +106,8 @@ function Home() {
 
     const sorted = [...filteredData];
     sorted.sort((a, b) => {
-      const rsA = Number(a.rs_industry_numeric);
-      const rsB = Number(b.rs_industry_numeric);
+      const rsA = Number(a.rs_industry ?? NaN);
+      const rsB = Number(b.rs_industry ?? NaN);
 
       const safeA = Number.isNaN(rsA) ? -Infinity : rsA;
       const safeB = Number.isNaN(rsB) ? -Infinity : rsB;
@@ -374,29 +321,9 @@ function Home() {
         </div>
       </div>
 
-      {technicalsError && (
-        <div className="alert alert-warning" role="alert">
-          Technical data is unavailable from the API right now. RS filter will
-          not return results until the technical endpoint is live.
-        </div>
-      )}
-
-      {pricesError && !pricesLoading && !isLoading && !error && (
-        <div className="alert alert-warning" role="alert">
-          {latestPricesList.length
-            ? "Could not refresh prices. Showing saved prices."
-            : "Latest prices are temporarily unavailable."}
-          <button type="button" className="btn btn-link" onClick={() => retryPrices()}>
-            Retry
-          </button>
-        </div>
-      )}
-
       {showHighRSOnly &&
         !isLoading &&
         !error &&
-        !technicalsLoading &&
-        !technicalsError &&
         filteredData.length === 0 && (
           <div className="alert alert-info" role="alert">
             No stocks found with RS Industry greater than 90.
@@ -405,19 +332,22 @@ function Home() {
 
       {!showHighRSOnly && filteredData.length > 0 && (
         <div className="mb-2 small text-muted">
-          Latest close prices are shown from the most recent available trading date.
+          Latest closing prices{data?.as_of_date ? ` as of ${data.as_of_date}` : ""}.
         </div>
       )}
 
       {error && (
-        <div className="alert alert-danger" role="alert">
-          Unable to load companies from the backend right now.
+        <div className="alert alert-warning" role="alert">
+          {data ? "Could not refresh market data. Showing saved results." : "Unable to load market data."}
+          <button type="button" className="btn btn-link" onClick={() => refetch()}>
+            Retry
+          </button>
         </div>
       )}
 
-      {(isLoading || (showHighRSOnly && technicalsLoading && !error)) && (
+      {isLoading && (
         <div className="alert alert-secondary" role="status">
-          {isLoading ? "Loading companies..." : "Loading RS Industry data..."}
+          Loading market data...
         </div>
       )}
 

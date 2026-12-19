@@ -4,8 +4,7 @@ import ServerURL from "./config";
 export const MARKET_STALE_TIME = 12 * 60 * 60 * 1000;
 const RETENTION = 7 * 24 * 60 * 60 * 1000;
 const persistedKeys = new Set([
-  "fetchSnp500Stocks", "fetchLatestTechnicals", "fetchLatestPrices",
-  "industryPerformanceRankings",
+  "fetchSnp500Stocks", "marketSnapshot",
 ]);
 
 export const queryClient = new QueryClient({
