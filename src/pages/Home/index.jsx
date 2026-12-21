@@ -219,7 +219,7 @@ function Home() {
       style={{ marginTop: "20px" }}
     >
       <div className={`row g-2 mb-3 ${isDarkMode ? "table_dark" : ""}`}>
-        <div className="col-lg-3 col-md-6">
+        <div className="col-6 col-lg-3 col-md-6">
           <input
             type="text"
             className="form-control"
@@ -228,7 +228,7 @@ function Home() {
             onChange={(e) => setSearchTicker(e.target.value)}
           />
         </div>
-        <div className="col-lg-3 col-md-6">
+        <div className="col-6 col-lg-3 col-md-6">
           <input
             type="text"
             className="form-control"
@@ -238,7 +238,7 @@ function Home() {
           />
         </div>
 
-        <div className="col-lg-2 col-md-4">
+        <div className="col-6 col-lg-2 col-md-4">
           <input
             type="text"
             className="form-control"
@@ -247,7 +247,7 @@ function Home() {
             onChange={(e) => setSelectedIndustry(e.target.value)}
           />
         </div>
-        <div className="col-lg-2 col-md-4">
+        <div className="col-6 col-lg-2 col-md-4">
           <input
             type="text"
             className="form-control"
@@ -256,7 +256,7 @@ function Home() {
             onChange={(e) => setSelectedSubIndustry(e.target.value)}
           />
         </div>
-        <div className="col-lg-2 col-md-4">
+        <div className="col-6 col-lg-2 col-md-4">
           <select
             className="form-select"
             value={selectedIndustryDropdown}
@@ -270,7 +270,7 @@ function Home() {
             ))}
           </select>
         </div>
-        <div className="col-lg-2 col-md-4">
+        <div className="col-6 col-lg-2 col-md-4">
           <select
             className="form-select"
             value={selectedSubIndustryDropdown}
@@ -284,7 +284,7 @@ function Home() {
             ))}
           </select>
         </div>
-        <div className="col-lg-2 col-md-4">
+        <div className="col-6 col-lg-2 col-md-4">
           <select
             className="form-select"
             value={selectedCountry}
@@ -301,21 +301,22 @@ function Home() {
             )}
           </select>
         </div>
-        <div className="col-12 mt-2 d-flex justify-content-end">
+        <div className="col-6 col-md-12 mt-2 d-flex justify-content-end">
           <div
-            className={`form-check form-check-inline mb-0 px-3 py-2 rounded ${
+            className={`d-flex align-items-center px-2 py-1 rounded high-rs-control ${
               isDarkMode ? "border border-secondary" : "border"
             }`}
           >
             <input
-              className="form-check-input position-static me-2 mt-1"
+              className="form-check-input flex-shrink-0 me-2 mt-0"
               type="checkbox"
               id="high-rs-filter"
               checked={showHighRSOnly}
               onChange={(e) => setShowHighRSOnly(e.target.checked)}
             />
             <label className="form-check-label small mb-0" htmlFor="high-rs-filter">
-              Show only stocks with RS Industry greater than 90
+              <span className="d-none d-md-inline">Show only stocks with RS Industry greater than 90</span>
+              <span className="d-md-none">RS Industry &gt; 90</span>
             </label>
           </div>
         </div>

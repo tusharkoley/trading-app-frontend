@@ -1,3 +1,7 @@
+import PropTypes from "prop-types";
+import { useEffect, useRef, useState } from "react";
+import Tooltip from "bootstrap/js/dist/tooltip";
+
 const descriptions = {
   rs_industry: "Relative Strength within the industry: a 0–100 percentile ranking of the stock's return over 63 trading sessions compared with its industry peers. Higher means stronger recent performance.",
   atr_14: "Average True Range over 14 trading sessions: the average daily price range, including gaps from the previous close. It measures price movement, not direction.",
@@ -12,12 +16,63 @@ const descriptions = {
 
 export default function IndicatorLabel({ indicator, children }) {
   const description = descriptions[indicator];
+  const trigger = useRef(null);
+  const [mode, setMode] = useState(null);
+  const open = Boolean(mode);
+
+  useEffect(() => {
+    if (!open) return;
+    const button = trigger.current;
+    const tooltip = new Tooltip(button, {
+      title: description,
+      trigger: "manual",
+      container: document.body,
+      customClass: "indicator-tooltip",
+      animation: false,
+    });
+    tooltip.show();
+    const dismiss = (event) => {
+      if (event.key === "Escape" || (event.type === "pointerdown" && !button.contains(event.target))) {
+        setMode(null);
+      }
+    };
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("keydown", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("keydown", dismiss);
+      tooltip.hide();
+      tooltip.dispose();
+    };
+  }, [open, description]);
+
   if (!description) return children;
 
   return (
-    <abbr className="indicator-label" title={description} tabIndex={0}
-      aria-label={`${children}: ${description}`}>
-      {children}
-    </abbr>
+    <button
+      type="button"
+      className="indicator-label"
+      ref={trigger}
+      aria-label={`Explain ${children}`}
+      aria-expanded={open}
+      onPointerEnter={(event) => {
+        if (event.pointerType === "mouse" && !open) setMode("hover");
+      }}
+      onPointerLeave={() => {
+        if (mode === "hover") setMode(null);
+      }}
+      onFocus={(event) => {
+        if (event.target.matches(":focus-visible")) setMode("focus");
+      }}
+      onBlur={() => setMode(null)}
+      onClick={() => setMode(mode === "pinned" ? null : "pinned")}
+    >
+      {children} <span aria-hidden="true">?</span>
+    </button>
   );
 }
+
+IndicatorLabel.propTypes = {
+  indicator: PropTypes.string.isRequired,
+  children: PropTypes.string.isRequired,
+};

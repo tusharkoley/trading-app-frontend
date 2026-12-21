@@ -249,8 +249,7 @@ header .image-text .header-text{
 table {
   border-collapse: collapse;
   width: 100%;
-  height: 100%;
-
+  height: auto;
 }
 
 th, td {
@@ -399,13 +398,89 @@ th {
   margin-bottom: 10px;
 }
 
-.indicator-label[title] {
-  cursor: help;
-  text-decoration: underline dotted;
-  text-underline-offset: 3px;
+.indicator-label {
+  padding: 0;
+  min-height: 28px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+
+  span {
+    display: inline-grid;
+    place-items: center;
+    width: 1.25em;
+    height: 1.25em;
+    font-size: .85em;
+    border: 1px solid;
+    border-radius: 50%;
+    line-height: 1;
+  }
+
+  &:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
 }
 
-.indicator-label:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 3px;
+.tooltip.indicator-tooltip {
+  --bs-tooltip-max-width: min(320px, 90vw);
+  --bs-tooltip-opacity: 1;
+  --bs-tooltip-padding-x: 12px;
+  --bs-tooltip-padding-y: 10px;
+  .tooltip-inner { text-align: left; }
+}
+
+@media (max-width: 767px) {
+  .app:not(.portfolio-route) {
+    margin-left: 0;
+    width: 100%;
+    .top-panel { justify-content: flex-end; padding: 6px 10px; height: auto; }
+    .top-panel-left { display: none; }
+    .top-panel-right { margin: 0; max-width: 100%; overflow-wrap: anywhere; }
+    .modal-main { z-index: 1050; }
+    .modal-content { position: relative; left: auto; width: 92%; margin: 10vh auto; padding: 24px; }
+
+    .sidebar {
+      position: static;
+      width: 100%;
+      height: auto;
+      padding: 0 8px;
+      transition: none;
+      header, .moon-sun, .mode-text { display: none; }
+      .menu-bar, .menu-link {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        height: auto;
+        margin: 0;
+        max-width: none;
+      }
+      .menu { flex: 1; }
+      li { flex: 1; margin: 0; height: 54px; }
+      li a { flex-direction: column; justify-content: center; align-items: center; }
+      .nav-text { font-size: 11px; line-height: 1.1; }
+      .switch { top: 0; }
+    }
+
+    .wide-page-content { padding-inline: 10px; }
+    .high-rs-control { width: 100%; font-size: .9rem; }
+    .market-page .form-select { font-size: .875rem; min-height: 38px; }
+    .market-page .form-control { text-overflow: ellipsis; }
+    .market-page { margin-top: 12px !important; }
+    .market-page .form-control, .market-page .form-select { padding-inline-start: 7px; }
+    .market-page .form-control::placeholder { font-size: .8rem; }
+    .table { font-size: .875rem; }
+    .table td { overflow-wrap: anywhere; }
+    .table th { overflow-wrap: normal; }
+    .market-page .custom-data-table { min-width: 800px; }
+    .custom-table-wrapper { padding-bottom: 0; }
+    .pagination-container, .pagination-selector, .details-back {
+      position: static;
+      padding: 8px 0;
+    }
+    .pagination-container { overflow-x: auto; justify-content: flex-start; }
+    .stock-chart:not(:fullscreen) .stock-chart-plot { height: clamp(340px, 55vh, 520px); }
+  }
 }
